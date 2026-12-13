@@ -12,7 +12,7 @@
 # ---------------------------------------------------------------------------
 # Stage 1: Frontend build
 # ---------------------------------------------------------------------------
-FROM node:20-alpine AS frontend-build
+FROM registry.home.renwei.net:5000/node:26.3.0-slim AS frontend-build
 
 WORKDIR /app/frontend
 
@@ -27,26 +27,29 @@ RUN npm run build
 # ---------------------------------------------------------------------------
 # Stage 2: Python application
 # ---------------------------------------------------------------------------
-FROM python:3.11-slim
+FROM registry.home.renwei.net:5000/python:3.14.7-slim
 
 WORKDIR /app
+
+RUN sed -i "s#deb.debian.org#mirrors.tuna.tsinghua.edu.cn#g" /etc/apt/sources.list.d/debian.sources && \
+    sed -i "s#security.debian.org#mirrors.tuna.tsinghua.edu.cn#g" /etc/apt/sources.list.d/debian.sources
 
 # Install system dependencies required by some Python packages
 RUN apt-get update && apt-get install -y --no-install-recommends \
     curl \
     build-essential \
-    libgl1-mesa-glx \
+    libglx-mesa0 \
     libglib2.0-0 \
     && rm -rf /var/lib/apt/lists/*
 
 # Install Node.js runtime (required for JS signature execution)
-RUN curl -fsSL https://deb.nodesource.com/setup_20.x | bash - \
+RUN curl -fsSL https://deb.nodesource.com/setup_26.x | bash - \
     && apt-get install -y --no-install-recommends nodejs \
     && rm -rf /var/lib/apt/lists/*
 
 # Install Python dependencies
 COPY requirements.txt ./
-RUN pip install --no-cache-dir -r requirements.txt
+RUN pip install --no-cache-dir -r requirements.txt -i https://pypi.tuna.tsinghua.edu.cn/simple
 
 # Copy project source
 COPY . .
