@@ -9,20 +9,6 @@
 #   docker run -p 8000:8000 -v ./data:/app/data -v ./config:/app/config spider-xhs
 # ==============================================================================
 
-# ---------------------------------------------------------------------------
-# Stage 1: Frontend build
-# ---------------------------------------------------------------------------
-FROM registry.home.renwei.net:5000/node:26.3.0-slim AS frontend-build
-
-WORKDIR /app/frontend
-
-# Install dependencies first (layer caching)
-COPY frontend/package.json frontend/package-lock.json* ./
-RUN npm ci --no-audit --no-fund 2>/dev/null || npm install --no-audit --no-fund
-
-# Copy source and build
-COPY frontend/ ./
-RUN npm run build
 
 # ---------------------------------------------------------------------------
 # Stage 2: Python application
@@ -42,11 +28,6 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libglib2.0-0 \
     && rm -rf /var/lib/apt/lists/*
 
-# Install Node.js runtime (required for JS signature execution)
-RUN curl -fsSL https://deb.nodesource.com/setup_26.x | bash - \
-    && apt-get install -y --no-install-recommends nodejs \
-    && rm -rf /var/lib/apt/lists/*
-
 # Install Python dependencies
 COPY requirements.txt ./
 RUN pip install --no-cache-dir -r requirements.txt -i https://pypi.tuna.tsinghua.edu.cn/simple
@@ -54,19 +35,11 @@ RUN pip install --no-cache-dir -r requirements.txt -i https://pypi.tuna.tsinghua
 # Copy project source
 COPY . .
 
-# Copy pre-built frontend from Stage 1
-COPY --from=frontend-build /app/frontend/dist ./frontend/dist
-
-# Install root-level Node.js deps (signature JS execution)
-RUN if [ -f package.json ]; then npm install --no-audit --no-fund --omit=dev; fi
-
 # Create data directory for SQLite and storage
 RUN mkdir -p /app/data /app/backend/app/storage/media /app/backend/app/storage/exports
 
 # Set environment defaults
 ENV PYTHONUNBUFFERED=1 \
-    NODE_ENV=production \
-    FRONTEND_SERVE_STATIC=true \
     CONFIG_FILE=/app/config/default.yaml
 
 EXPOSE 8000

@@ -1,5 +1,10 @@
 version: "3.8"
 
+volumes:
+  media:
+  exports:
+  mysql_data:
+
 services:
   # --------------------------------------------------------------------------
   # Spider_XHS Application
@@ -10,11 +15,12 @@ services:
     ports:
       - "8000:8000"
     volumes:
-      - ./data:/app/data
-      - ./config:/app/config
-      - ./backend/app/storage/media:/app/backend/app/storage/media
-      - ./backend/app/storage/exports:/app/backend/app/storage/exports
+      - mysql_data:/app/data
+      #- ./config:/app/config
+      - media:/app/backend/app/storage/media
+      - exports:/app/backend/app/storage/exports
     environment:
+      - TZ=Asia/Shanghai
       - CONFIG_FILE=/app/config/default.yaml
       # Override sensitive values via env vars in production:
       # - SECRET_KEY=your-production-secret-key
@@ -29,6 +35,16 @@ services:
       timeout: 5s
       retries: 3
       start_period: 10s
+  front-end:
+    build:
+      dockerfile: frontend.Dockerfile
+    ports:
+      - "80:80"
+    environment:
+      - TZ=Asia/Shanghai
+      - API_UPSTREAM=app
+    depends_on:
+      - app
 
   # --------------------------------------------------------------------------
   # MySQL (optional, for production deployments)
@@ -56,5 +72,3 @@ services:
   #     retries: 5
   #     start_period: 30s
 
-# volumes:
-#   mysql_data:
