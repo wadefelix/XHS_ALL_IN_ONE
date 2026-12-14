@@ -74,7 +74,12 @@ def _load_yaml_config() -> Dict[str, Any]:
                 data = yaml.safe_load(f)
                 if data:
                     _flatten(data)
-
+    
+    server_static = os.environ.get("FRONTEND_SERVE_STATIC")
+    if server_static.lower == 'true':
+        _flatten({"server_static":True}, "frontend")
+    elif server_static.lower == 'false':
+        _flatten({"server_static":False}, "frontend")
     return flat
 
 
