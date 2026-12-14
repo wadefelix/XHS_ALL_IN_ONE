@@ -75,11 +75,20 @@ def _load_yaml_config() -> Dict[str, Any]:
                 if data:
                     _flatten(data)
     
-    server_static = os.environ.get("FRONTEND_SERVE_STATIC")
-    if server_static.lower == 'true':
-        _flatten({"server_static":True}, "frontend")
-    elif server_static.lower == 'false':
-        _flatten({"server_static":False}, "frontend")
+    for k,v in yaml_key_map.items():
+        env_name = v.upper()
+        env_value = os.environ.get(env_name)
+        if env_value:
+            if v in ["frontend_serve_static","scheduler_enabled"]:
+                v = v.lower()
+                if v == 'true':
+                    _flatten({k:True})
+                elif v == 'false':
+                    _flatten({k:False})
+            elif v in ['server_port','database_mysql_port']:
+                _flatten({k:int(v)})
+            else:
+                _flatten({k:v})
     return flat
 
 
