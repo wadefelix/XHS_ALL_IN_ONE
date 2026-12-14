@@ -45,6 +45,9 @@ services:
       - API_UPSTREAM=app
     depends_on:
       - app
+    deploy:
+      mode: replicated
+      replicas: 0
 
   # --------------------------------------------------------------------------
   # MySQL (optional, for production deployments)

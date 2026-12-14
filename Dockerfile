@@ -9,6 +9,20 @@
 #   docker run -p 8000:8000 -v ./data:/app/data -v ./config:/app/config spider-xhs
 # ==============================================================================
 
+# ---------------------------------------------------------------------------
+# Stage 1: Frontend build
+# ---------------------------------------------------------------------------
+FROM registry.home.renwei.net:5000/node:26.3.0-slim AS frontend-build
+
+WORKDIR /app/frontend
+
+# Install dependencies first (layer caching)
+COPY frontend/package.json frontend/package-lock.json* ./
+RUN npm ci --no-audit --no-fund 2>/dev/null || npm install --no-audit --no-fund
+
+# Copy source and build
+COPY frontend/ ./
+RUN npm run build
 
 # ---------------------------------------------------------------------------
 # Stage 2: Python application
@@ -40,6 +54,9 @@ RUN pip install --no-cache-dir -r requirements.txt -i https://pypi.tuna.tsinghua
 # Copy project source
 COPY . .
 
+# Copy pre-built frontend from Stage 1
+COPY --from=frontend-build /app/frontend/dist ./frontend/dist
+
 # Install root-level Node.js deps (signature JS execution)
 RUN if [ -f package.json ]; then npm install --no-audit --no-fund --omit=dev; fi
 
@@ -49,6 +66,7 @@ RUN mkdir -p /app/data /app/backend/app/storage/media /app/backend/app/storage/e
 # Set environment defaults
 ENV PYTHONUNBUFFERED=1 \
     NODE_ENV=production \
+    FRONTEND_SERVE_STATIC=true \
     CONFIG_FILE=/app/config/default.yaml
 
 EXPOSE 8000
