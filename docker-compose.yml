@@ -35,19 +35,7 @@ services:
       timeout: 5s
       retries: 3
       start_period: 10s
-  front-end:
-    build:
-      dockerfile: frontend.Dockerfile
-    ports:
-      - "80:80"
-    environment:
-      - TZ=Asia/Shanghai
-      - API_UPSTREAM=app
-    depends_on:
-      - app
-    deploy:
-      mode: replicated
-      replicas: 0
+
 
   # --------------------------------------------------------------------------
   # MySQL (optional, for production deployments)
