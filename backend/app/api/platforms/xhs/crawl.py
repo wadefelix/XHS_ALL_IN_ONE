@@ -495,3 +495,51 @@ def crawl_data(
         })
 
     return StreamingResponse(generate(), media_type="text/event-stream")
+
+class CrawlNotesRequest(BaseModel):
+    cookies: str = ""
+    notes_url: str = ""
+
+@router.post("/crawnotes")
+def crawl_data(
+    payload: CrawlNotesRequest,
+):
+    "直接抓取一个note并打包成zip文件下载"
+    import traceback
+    from fastapi.responses import JSONResponse, FileResponse
+    import tempfile
+    import shutil
+    import os
+    import os.path as osp
+    from spider.spider import Data_Spider
+    from xhs_utils.xhs_pc import XHSPcAuth
+    try:
+        xhs_cookies = payload.cookies
+        xhs_notes_url = payload.notes_url
+        auth = XHSPcAuth.from_cookie(xhs_cookies)
+        data_spider = Data_Spider(auth=auth)
+        data_spider.xhs_apis.bootstrap()
+        notes = xhs_notes_url.split(',')
+
+        tmpdirname = '/tmp/notes'
+        os.makedirs(tmpdirname,exist_ok=True)
+
+        #with tempfile.TemporaryDirectory() as tmpdirname:
+        if True:
+                base_path = {
+                    'media': tmpdirname,
+                }
+                data_spider.spider_some_note(notes=notes,
+                                             base_path=base_path,
+                                             save_choice='media')
+
+                temp_dir = tempfile.gettempdir()
+                archive_fd, archive_path = tempfile.mkstemp(suffix='.zip',
+                                                            dir=temp_dir)
+                archive_path_b, _ = osp.splitext(archive_path)
+                zf = shutil.make_archive(archive_path_b, 'zip', tmpdirname)
+                return FileResponse(archive_path)
+    except Exception as e:
+        error_msg = traceback.format_exc()
+        response = {'code': 1, 'token': '', 'description': error_msg}
+        return JSONResponse(content=response,status_code=500)
