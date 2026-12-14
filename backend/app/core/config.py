@@ -75,20 +75,13 @@ def _load_yaml_config() -> Dict[str, Any]:
                 if data:
                     _flatten(data)
     
+    # 如果要使用环境变量，可以不要让上面的config file存在，就可以pydantic_settings.BaseSettings的内置的解析环境变量的功能了
     for k,v in yaml_key_map.items():
         env_name = v.upper()
         env_value = os.environ.get(env_name)
         if env_value:
-            if v in ["frontend_serve_static","scheduler_enabled"]:
-                v = v.lower()
-                if v == 'true':
-                    _flatten({k:True})
-                elif v == 'false':
-                    _flatten({k:False})
-            elif v in ['server_port','database_mysql_port']:
-                _flatten({k:int(v)})
-            else:
-                _flatten({k:v})
+            if v in flat:
+                del flat[v]
     return flat
 
 
