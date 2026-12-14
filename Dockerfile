@@ -28,6 +28,11 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libglib2.0-0 \
     && rm -rf /var/lib/apt/lists/*
 
+    # Install Node.js runtime (required for JS signature execution)
+RUN curl -fsSL https://deb.nodesource.com/setup_26.x | bash - \
+    && apt-get install -y --no-install-recommends nodejs \
+    && rm -rf /var/lib/apt/lists/*
+
 # Install Python dependencies
 COPY requirements.txt ./
 RUN pip install --no-cache-dir -r requirements.txt -i https://pypi.tuna.tsinghua.edu.cn/simple
@@ -35,11 +40,15 @@ RUN pip install --no-cache-dir -r requirements.txt -i https://pypi.tuna.tsinghua
 # Copy project source
 COPY . .
 
+# Install root-level Node.js deps (signature JS execution)
+RUN if [ -f package.json ]; then npm install --no-audit --no-fund --omit=dev; fi
+
 # Create data directory for SQLite and storage
 RUN mkdir -p /app/data /app/backend/app/storage/media /app/backend/app/storage/exports
 
 # Set environment defaults
 ENV PYTHONUNBUFFERED=1 \
+    NODE_ENV=production \
     CONFIG_FILE=/app/config/default.yaml
 
 EXPOSE 8000

@@ -81,7 +81,7 @@ class XhsCreatorApiAdapter:
 
             success, message, payload = self._api().post_note(note_info)
         if not success:
-            raise RuntimeError(message or "Creator note publish failed")
+            raise RuntimeError(message or "Creator note publish failed 1")
         return payload or {}
 
     def _post_uploaded_image_note(self, note_info: dict[str, Any]) -> dict[str, Any]:

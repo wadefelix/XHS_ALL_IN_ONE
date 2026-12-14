@@ -40,7 +40,7 @@ signature_js = LazyStaticJS('xhs_creator_signature.js')
 sign_js = LazyStaticJS('xhs_creator_sign.js')
 
 _CREATOR_RAP_TPL_PATH = os.path.join(
-    _STATIC_DIR, '..', 'xhs_utils', 'xhs_creator', 'js', 'rap_fingerprint_creator.json',
+    _STATIC_DIR, '..', 'js', 'rap_fingerprint_creator.json',
 )
 _ALPHABET36 = '0123456789abcdefghijklmnopqrstuvwxyz'
 
@@ -228,7 +228,8 @@ def get_post_note_video_data(title, desc, postTime, post_loc, privacy_type, file
         "sampling_rate": 48000
     }
     duration_seconds = round((video_meta.get("duration") or 0) / 1000, 3)
-is_integer
+    if float(duration_seconds).is_integer():
+        duration_seconds = int(duration_seconds)  # 浏览器整秒输出 int（3 而非 3.0）
     video_file_id = f"spectrum/{fileInfo['fileIds']}"
     cover_file_id = f"spectrum/{coverInfo['fileIds']}"
     return {

@@ -274,7 +274,7 @@ class XHS_Creator_Apis:
             )
             res_json = response.json()
             success = bool(res_json.get('success'))
-            msg = res_json.get('msg') or ('成功' if success else '登录态无效')
+            msg = res_json.get('msg',"") or ('成功' if success else '登录态无效')
         except Exception as error:
             success, msg = False, _log_api_error(error)
         return success, msg, res_json
