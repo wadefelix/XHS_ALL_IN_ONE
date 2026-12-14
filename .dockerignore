@@ -31,6 +31,7 @@ backend/app/storage/exports/*
 .idea
 *.swp
 *.swo
+*.bak
 
 # CI/CD and tooling
 .superpowers

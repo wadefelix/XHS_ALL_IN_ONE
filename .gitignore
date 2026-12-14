@@ -32,6 +32,7 @@ env.bak/
 venv.bak/
 .env
 .claude
+*.bak
 CLAUDE.md
 AGENTS.md
 .agent

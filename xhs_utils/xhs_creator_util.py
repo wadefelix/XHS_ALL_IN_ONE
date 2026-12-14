@@ -169,6 +169,9 @@ def get_post_note_image_data(title, desc, postTime, post_loc, privacy_type, file
             "ats": [],
             "hash_tag": [],
             "post_loc": post_loc,
+            # privacy_info.type：0=公开，1=仅自己可见，2=仅互关好友可见（2026-10-17
+            # 浏览器 creator 下拉实测；旧取值 1=公开/2=私密 已失效，2 且 user_ids
+            # 为空会被 -9059 打回）
             "privacy_info": {
                 "op_type": 1,
                 "type": privacy_type,
@@ -225,6 +228,7 @@ def get_post_note_video_data(title, desc, postTime, post_loc, privacy_type, file
         "sampling_rate": 48000
     }
     duration_seconds = round((video_meta.get("duration") or 0) / 1000, 3)
+is_integer
     video_file_id = f"spectrum/{fileInfo['fileIds']}"
     cover_file_id = f"spectrum/{coverInfo['fileIds']}"
     return {
@@ -276,9 +280,10 @@ def get_post_note_video_data(title, desc, postTime, post_loc, privacy_type, file
                     "neptune": []
                 },
                 "fonts": [],
-                "extra_info_json": "{}"
+                "extra_info_json": "{\"cover_recommend\":{\"isUseRecommend\":false,\"isAiCover\":false}}"
             },
             "chapters": [],
+            "summary": "",
             "chapter_sync_text": False,
             "segments": {
                 "count": 1,
@@ -298,6 +303,7 @@ def get_post_note_video_data(title, desc, postTime, post_loc, privacy_type, file
                     }
                 ]
             },
-            "entrance": "web"
+            "entrance": "web",
+            "pk_cover_biz_relations": []
         }
     }
