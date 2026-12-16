@@ -523,11 +523,11 @@ def crawl_data(
         data_spider.xhs_apis.bootstrap()
         notes = xhs_notes_url.split(',')
 
-        tmpdirname = '/tmp/notes'
-        os.makedirs(tmpdirname,exist_ok=True)
+        #tmpdirname = '/tmp/notes'
+        #os.makedirs(tmpdirname,exist_ok=True)
 
-        #with tempfile.TemporaryDirectory() as tmpdirname:
-        if True:
+        with tempfile.TemporaryDirectory() as tmpdirname:
+        #if True:
                 base_path = {
                     'media': tmpdirname,
                 }
