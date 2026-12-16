@@ -19,32 +19,59 @@ from .state import (
 )
 from .http import CreatorHttpClient
 
-
 CREATOR_PARAMETER_SOURCES = {
     'local_algorithm': (
-        'a1', 'webId', 'ets', 'loadts', 'b1',
-        'MNS0101', 'MNS0201', 'X-s', 'X-t', 'X-S-Common',
-        'x-b3-traceid', 'x-xray-traceid', 'profileData',
+        'a1',
+        'webId',
+        'ets',
+        'loadts',
+        'b1',
+        'MNS0101',
+        'MNS0201',
+        'X-s',
+        'X-t',
+        'X-S-Common',
+        'x-b3-traceid',
+        'x-xray-traceid',
+        'profileData',
     ),
     'browser_derived_profile_data': (
-        'b1_state', 'web_profile_fields', 'MNS envConst/envFpTail',
+        'b1_state',
+        'web_profile_fields',
+        'MNS envConst/envFpTail',
         'release appId/platform/webBuild/signVersion',
         'optional post-login abRequestId',
     ),
     'managed_lifecycle_state': (
-        'dsllt', 'MNS seq', 'b1b1', 'sc', 'security_ready',
+        'dsllt',
+        'MNS seq',
+        'b1b1',
+        'sc',
+        'security_ready',
     ),
     'remote_program_or_anchor': (
-        '_dsl', '_dsf DS program', 'scripting program', 'websectiga',
+        '_dsl',
+        '_dsf DS program',
+        'scripting program',
+        'websectiga',
     ),
     'server_issued': (
-        'gid', 'sec_poison_id', 'host-scoped acw_tc', 'customer-sso-sid',
-        'access-token-creator.xiaohongshu.com', 'galaxy_creator_session_id',
-        'web_session', 'id_token', 'QR id/url', 'service ticket',
+        'gid',
+        'sec_poison_id',
+        'host-scoped acw_tc',
+        'customer-sso-sid',
+        'access-token-creator.xiaohongshu.com',
+        'galaxy_creator_session_id',
+        'web_session',
+        'id_token',
+        'QR id/url',
+        'service ticket',
     ),
     'user_interaction': (
-        'complete_cookie_for_cookie_login', 'QR scan and confirmation',
-        'phone number', 'SMS code',
+        'complete_cookie_for_cookie_login',
+        'QR scan and confirmation',
+        'phone number',
+        'SMS code',
     ),
 }
 
@@ -95,12 +122,16 @@ class XHSCreatorAuth(XHSAuth):
     b1: str = field(default='', repr=False)
     dsl: str = field(default='', repr=False)
     local_storage: Mapping[str, Any] = field(default_factory=dict, repr=False)
-    session_storage: Mapping[str, Any] = field(default_factory=dict, repr=False)
+    session_storage: Mapping[str, Any] = field(default_factory=dict,
+                                               repr=False)
     b1_state: Optional[CreatorB1RuntimeState] = field(default=None, repr=False)
-    mns_env: Mapping[str, Mapping[str, Any]] = field(default_factory=dict, repr=False)
-    web_profile_fields: Mapping[str, Any] = field(default_factory=dict, repr=False)
+    mns_env: Mapping[str, Mapping[str, Any]] = field(default_factory=dict,
+                                                     repr=False)
+    web_profile_fields: Mapping[str, Any] = field(default_factory=dict,
+                                                  repr=False)
     host_cookies: Mapping[str, Any] = field(default_factory=dict, repr=False)
-    host_cookie_state: Mapping[str, Any] = field(default_factory=dict, repr=False)
+    host_cookie_state: Mapping[str, Any] = field(default_factory=dict,
+                                                 repr=False)
     cookie_source_url: str = field(default='', repr=False)
     profile: Optional[CreatorDeviceProfile] = field(default=None, repr=False)
     http_client: Optional[CreatorHttpClient] = field(default=None, repr=False)
@@ -112,17 +143,14 @@ class XHSCreatorAuth(XHSAuth):
             raise TypeError(
                 'XHSCreatorAuth cannot be constructed directly; use '
                 'from_cookie(), from_qrcode_login(), from_phone_login(), '
-                'or from_pc_auth()'
-            )
+                'or from_pc_auth()')
         self.login_source = self._bind_platform(self.login_source)
         if self.http_client is None:
             self.http_client = CreatorHttpClient(proxies=self.proxies)
         values = parse_cookie_kv(self.cookies)
-        self._cookie_store = (
-            HostCookieStore.from_state(self.host_cookie_state)
-            if self.host_cookie_state
-            else HostCookieStore(self.host_cookies)
-        )
+        self._cookie_store = (HostCookieStore.from_state(
+            self.host_cookie_state) if self.host_cookie_state else
+                              HostCookieStore(self.host_cookies))
         self._cookie_store.extract_host_only(
             values,
             self.cookie_source_url or self.origin('api'),
@@ -148,17 +176,20 @@ class XHSCreatorAuth(XHSAuth):
             if self.b1_state is not None:
                 self.profile.b1_state = self.b1_state
             if self.web_profile_fields:
-                self.profile.web_profile_fields.update(
-                    {str(key): value for key, value in self.web_profile_fields.items()}
-                )
+                self.profile.web_profile_fields.update({
+                    str(key): value
+                    for key, value in self.web_profile_fields.items()
+                })
 
         for stage, material in dict(self.mns_env or {}).items():
             self.profile.set_mns_stage(
                 str(stage),
                 env_const=int(material['envConst']),
-                env_fp_tail=material.get('envFpTailHex', material.get('envFpTail')),
+                env_fp_tail=material.get('envFpTailHex',
+                                         material.get('envFpTail')),
                 device_tag=material.get('deviceTag'),
-                evidence=str(material.get('evidence') or 'XHSCreatorAuth override'),
+                evidence=str(
+                    material.get('evidence') or 'XHSCreatorAuth override'),
             )
         self.local_storage = dict(self.profile.local_storage or {})
         self.session_storage = dict(self.profile.session_storage or {})
@@ -197,11 +228,11 @@ class XHSCreatorAuth(XHSAuth):
         cookies = self.profile.cookie_map
         if not cookies.get('a1'):
             raise ValueError('Creator Cookie must contain a1')
-        if require_authenticated and not any(cookies.get(key) for key in _AUTH_COOKIE_KEYS):
+        if require_authenticated and not any(
+                cookies.get(key) for key in _AUTH_COOKIE_KEYS):
             raise ValueError(
                 'Creator Cookie is not authenticated; pass the complete Cookie '
-                'or use QR/phone login'
-            )
+                'or use QR/phone login')
 
     def current_b1(
         self,
@@ -239,12 +270,17 @@ class XHSCreatorAuth(XHSAuth):
         Node VM; no browser is opened or connected.
         """
         if not self.profile.session.security_ready:
+            print('ensure_ds_material:self.profile.session.security_ready')
             return
-        stale = (
-            now_ms() - int(self.profile.session.dsllt)
-            >= DS_REFRESH_INTERVAL_MS
+        stale = (now_ms() - int(self.profile.session.dsllt)
+                 >= DS_REFRESH_INTERVAL_MS)
+        print(
+            f'ensure_ds_material:{stale}={now_ms()}-{self.profile.session.dsllt}>={DS_REFRESH_INTERVAL_MS}'
         )
         if not force and not stale and self.profile.dsl and self.profile.ds_program:
+            print(
+                f'ensure_ds_material:{force=}, {stale=}, {self.profile.dsl=}, {self.profile.ds_program=}'
+            )
             return
         force = bool(force or stale)
         from .dsl import get_ds_bundle
@@ -341,25 +377,38 @@ class XHSCreatorAuth(XHSAuth):
         from apis.xhs_creator_login_apis import XHSCreatorLoginApi
 
         if not isinstance(pc_auth, XHSPcAuth):
-            raise TypeError('pc_auth must be an authenticated XHSPcAuth instance')
+            raise TypeError(
+                'pc_auth must be an authenticated XHSPcAuth instance')
 
         source = pc_auth.profile.cookie_map
         # Only carry cookies observed on the Creator publish navigation.  In
         # particular, PC's webBuild/xsecappid/loadts are origin-context
         # material and must be replaced by the Creator release values.
         shared_names = {
-            'abRequestId', 'ets', 'a1', 'webId', 'unread', 'gid',
-            'web_session', 'id_token', 'x-rednote-datactry',
-            'x-rednote-holderctry', 'websectiga', 'sec_poison_id',
+            'abRequestId',
+            'ets',
+            'a1',
+            'webId',
+            'unread',
+            'gid',
+            'web_session',
+            'id_token',
+            'x-rednote-datactry',
+            'x-rednote-holderctry',
+            'websectiga',
+            'sec_poison_id',
             '_gray_did',
             # When the source PC cookie was copied from an already-open
             # publish tab these Creator HttpOnly values are present too.
             # Preserve them so the navigation can reuse the exact session;
             # a fresh PC QR login simply omits them and lets navigation issue
             # the Creator set server-side.
-            'customer-sso-sid', 'x-user-id-creator.xiaohongshu.com',
-            'customerClientId', 'access-token-creator.xiaohongshu.com',
-            'galaxy_creator_session_id', 'galaxy.creator.beaker.session.id',
+            'customer-sso-sid',
+            'x-user-id-creator.xiaohongshu.com',
+            'customerClientId',
+            'access-token-creator.xiaohongshu.com',
+            'galaxy_creator_session_id',
+            'galaxy.creator.beaker.session.id',
         }
         creator_cookies = {
             name: value
@@ -385,8 +434,7 @@ class XHSCreatorAuth(XHSAuth):
         creator_profile.dsl = ''
         creator_profile.ds_program = ''
         creator_http = http_client or CreatorHttpClient(
-            proxies=proxies if proxies is not None else pc_auth.proxies,
-        )
+            proxies=proxies if proxies is not None else pc_auth.proxies, )
         login = XHSCreatorLoginApi(
             profile=creator_profile,
             proxies=proxies if proxies is not None else pc_auth.proxies,
@@ -410,20 +458,23 @@ class XHSCreatorAuth(XHSAuth):
             # sbtsource; only after that response does it switch to 0101/a1.
             shared_session = bool(login.profile.cookie_map.get('web_session'))
             login._finish_security_bootstrap(activate=not shared_session)
+            print(f'from_pc_auth: {shared_session=}')
             if shared_session:
                 success, _, _ = login.get_user_info(
                     mns_profile=None,
                     b1_profile='login',
                     tier='0201',
                     dsl_pair_value=(
-                        f'{login.profile.session.loadts};undefined'
-                    ),
-                    referer=(
-                        login.creator_url
-                        + '/publish/publish?source=official'
-                    ),
+                        f'{login.profile.session.loadts};undefined'),
+                    referer=(login.creator_url +
+                             '/publish/publish?source=official'),
                 )
+                print('call get_user_info, dsl_pair_value',
+                      f'{login.profile.session.loadts};undefined')
                 if not success:
+                    print(
+                        'Creator user/info rejected the shared PC login session'
+                    )
                     raise RuntimeError(
                         'Creator user/info rejected the shared PC login session'
                     )
@@ -440,9 +491,9 @@ class XHSCreatorAuth(XHSAuth):
                     b1_profile='login',
                 )
             if not success:
+                print('Creator user/info rejected the shared PC login session')
                 raise RuntimeError(
-                    'Creator user/info rejected the shared PC login session'
-                )
+                    'Creator user/info rejected the shared PC login session')
             # Shared publish navigation already supplied the security Cookie
             # set.  Do not emit an extra webprofile/seccallback pair unless
             # the session is incomplete.
@@ -488,7 +539,8 @@ class XHSCreatorAuth(XHSAuth):
         cookies = login.qrcode_login(show_in_terminal=show_in_terminal)
         if not cookies:
             login.close()
-            raise RuntimeError('Creator QR login did not return an authenticated Cookie')
+            raise RuntimeError(
+                'Creator QR login did not return an authenticated Cookie')
         return cls(
             cookies=cookies,
             login_source='qrcode',
@@ -522,7 +574,8 @@ class XHSCreatorAuth(XHSAuth):
         cookies = login.phone_login()
         if not cookies:
             login.close()
-            raise RuntimeError('Creator phone login did not return an authenticated Cookie')
+            raise RuntimeError(
+                'Creator phone login did not return an authenticated Cookie')
         return cls(
             cookies=cookies,
             login_source='phone',

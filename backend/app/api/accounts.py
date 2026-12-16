@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 from typing import Optional
+from loguru import logger
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, Field
@@ -46,6 +47,7 @@ def get_creator_account_adapter() -> XhsCreatorLoginAdapter:
 
 
 class XhsSelfProfileAdapter:
+
     def get_self_profile(self, cookies_text: str):
         return XhsPcApiAdapter(cookies_text).get_self_info()
 
@@ -54,7 +56,8 @@ def get_xhs_self_profile_adapter() -> XhsSelfProfileAdapter:
     return XhsSelfProfileAdapter()
 
 
-def _select_adapter(sub_type: str, pc_adapter: XhsPcLoginAdapter, creator_adapter: XhsCreatorLoginAdapter):
+def _select_adapter(sub_type: str, pc_adapter: XhsPcLoginAdapter,
+                    creator_adapter: XhsCreatorLoginAdapter):
     return creator_adapter if sub_type == "creator" else pc_adapter
 
 
@@ -67,9 +70,13 @@ def _sync_creator_account_from_pc_cookie(
     creator_adapter: XhsCreatorLoginAdapter,
 ):
     try:
-        creator_result = creator_adapter.exchange_from_user_cookies(trans_cookies(cookie_string))
-        creator_cookies_text = json.dumps(creator_result["cookies"], ensure_ascii=False, separators=(",", ":"))
-        creator_user_info = creator_adapter.get_user_info(creator_result["cookies"])
+        creator_result = creator_adapter.exchange_from_user_cookies(
+            trans_cookies(cookie_string))
+        creator_cookies_text = json.dumps(creator_result["cookies"],
+                                          ensure_ascii=False,
+                                          separators=(",", ":"))
+        creator_user_info = creator_adapter.get_user_info(
+            creator_result["cookies"])
         upsert_platform_account_from_login(
             db=db,
             user_id=user_id,
@@ -85,16 +92,18 @@ def _sync_creator_account_from_pc_cookie(
 
 @router.get("")
 def get_accounts(
-    platform: Optional[str] = None,
-    page: int = Query(1, ge=1),
-    page_size: int = Query(20, ge=1, le=100),
-    current_user: User = Depends(get_current_user),
-    db: Session = Depends(get_db),
+        platform: Optional[str] = None,
+        page: int = Query(1, ge=1),
+        page_size: int = Query(20, ge=1, le=100),
+        current_user: User = Depends(get_current_user),
+        db: Session = Depends(get_db),
 ):
-    statement = select(PlatformAccount).where(PlatformAccount.user_id == current_user.id)
+    statement = select(PlatformAccount).where(
+        PlatformAccount.user_id == current_user.id)
     if platform:
         statement = statement.where(PlatformAccount.platform == platform)
-    accounts = db.scalars(statement.order_by(PlatformAccount.created_at.desc())).all()
+    accounts = db.scalars(statement.order_by(
+        PlatformAccount.created_at.desc())).all()
     return paginated(
         [serialize_account(account) for account in accounts],
         page,
@@ -108,22 +117,35 @@ def import_cookie(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
     pc_adapter: XhsPcLoginAdapter = Depends(get_pc_account_adapter),
-    creator_adapter: XhsCreatorLoginAdapter = Depends(get_creator_account_adapter),
-    self_profile_adapter: XhsSelfProfileAdapter = Depends(get_xhs_self_profile_adapter),
+    creator_adapter: XhsCreatorLoginAdapter = Depends(
+        get_creator_account_adapter),
+    self_profile_adapter: XhsSelfProfileAdapter = Depends(
+        get_xhs_self_profile_adapter),
 ):
+    logger.info('收到import-cookie请求')
     adapter = _select_adapter(payload.sub_type, pc_adapter, creator_adapter)
     try:
+        logger.info(f'import_cookie: {adapter.__class__.__name__}')
         user_info = adapter.get_user_info(trans_cookies(payload.cookie_string))
     except Exception as exc:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Cookie is invalid or expired") from exc
+        logger.error(
+            "Cookie is invalid or expired " + str(exc)
+        )  # Cookie is invalid or expired Creator mns0101 requires the server-issued DS program for exact _dsf
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST,
+                            detail="Cookie is invalid or expired") from exc
 
+    logger.info('get_user_info done')
     if payload.sub_type == "pc":
         try:
-            self_profile = self_profile_adapter.get_self_profile(cookie_header_from_text(payload.cookie_string))
-            user_info = enrich_user_info_with_xhs_self_profile(user_info, self_profile)
-        except Exception:
+            self_profile = self_profile_adapter.get_self_profile(
+                cookie_header_from_text(payload.cookie_string))
+            user_info = enrich_user_info_with_xhs_self_profile(
+                user_info, self_profile)
+        except Exception as exc:
+            logger.error("get_self_profile error " + str(exc))
             pass
 
+    logger.info('before upsert_platform_account_from_login')
     account, action = upsert_platform_account_from_login(
         db=db,
         user_id=current_user.id,
@@ -132,6 +154,7 @@ def import_cookie(
         user_info=user_info,
         cookies_text=payload.cookie_string,
     )
+    logger.info('done upsert_platform_account_from_login')
     if payload.sub_type == "pc" and payload.sync_creator:
         _sync_creator_account_from_pc_cookie(
             db=db,
@@ -142,6 +165,7 @@ def import_cookie(
         )
     db.commit()
     db.refresh(account)
+    logger.info('db refrech ok')
     return serialize_account(account, action)
 
 
@@ -151,18 +175,20 @@ def check_account(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
     pc_adapter: XhsPcLoginAdapter = Depends(get_pc_account_adapter),
-    creator_adapter: XhsCreatorLoginAdapter = Depends(get_creator_account_adapter),
-    self_profile_adapter: XhsSelfProfileAdapter = Depends(get_xhs_self_profile_adapter),
+    creator_adapter: XhsCreatorLoginAdapter = Depends(
+        get_creator_account_adapter),
+    self_profile_adapter: XhsSelfProfileAdapter = Depends(
+        get_xhs_self_profile_adapter),
 ):
     account = db.get(PlatformAccount, account_id)
     if account is None or account.user_id != current_user.id:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Account not found")
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND,
+                            detail="Account not found")
 
     cookie_version = db.scalars(
-        select(AccountCookieVersion)
-        .where(AccountCookieVersion.platform_account_id == account.id)
-        .order_by(AccountCookieVersion.created_at.desc())
-    ).first()
+        select(AccountCookieVersion).where(
+            AccountCookieVersion.platform_account_id == account.id).order_by(
+                AccountCookieVersion.created_at.desc())).first()
     if cookie_version is None:
         account.status = "expired"
         account.status_message = "No stored cookie version"
@@ -170,21 +196,28 @@ def check_account(
         db.refresh(account)
         return serialize_account(account)
 
-    adapter = _select_adapter(account.sub_type or "pc", pc_adapter, creator_adapter)
+    adapter = _select_adapter(account.sub_type or "pc", pc_adapter,
+                              creator_adapter)
     try:
         cookies_text = decrypt_text(cookie_version.encrypted_cookies)
         user_info = adapter.get_user_info(decode_cookie_text(cookies_text))
         try:
-            self_profile = self_profile_adapter.get_self_profile(cookie_header_from_text(cookies_text))
-            user_info = enrich_user_info_with_xhs_self_profile(user_info, self_profile)
+            self_profile = self_profile_adapter.get_self_profile(
+                cookie_header_from_text(cookies_text))
+            user_info = enrich_user_info_with_xhs_self_profile(
+                user_info, self_profile)
         except Exception:
             pass
         account.status = "active"
         account.status_message = ""
         account.nickname = user_info.get("nickname", account.nickname)
         account.avatar_url = user_info.get("avatar_url", account.avatar_url)
-        account.external_user_id = user_info.get("external_user_id", account.external_user_id)
-        account.profile_json = json.dumps(account_profile_from_user_info(user_info), ensure_ascii=False, separators=(",", ":"))
+        account.external_user_id = user_info.get("external_user_id",
+                                                 account.external_user_id)
+        account.profile_json = json.dumps(
+            account_profile_from_user_info(user_info),
+            ensure_ascii=False,
+            separators=(",", ":"))
         account.updated_at = shanghai_now()
 
         if account.sub_type == "creator":
@@ -216,16 +249,17 @@ def update_account(account_id: int):
 
 @router.delete("/{account_id}")
 def delete_account(
-    account_id: int,
-    current_user: User = Depends(get_current_user),
-    db: Session = Depends(get_db),
+        account_id: int,
+        current_user: User = Depends(get_current_user),
+        db: Session = Depends(get_db),
 ):
     account = db.get(PlatformAccount, account_id)
     if account is None or account.user_id != current_user.id:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Account not found")
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND,
+                            detail="Account not found")
     for cookie_version in db.scalars(
-        select(AccountCookieVersion).where(AccountCookieVersion.platform_account_id == account.id)
-    ).all():
+            select(AccountCookieVersion).where(
+                AccountCookieVersion.platform_account_id == account.id)).all():
         db.delete(cookie_version)
     db.delete(account)
     db.commit()

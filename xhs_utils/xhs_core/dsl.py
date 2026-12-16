@@ -7,12 +7,12 @@ import threading
 import time
 from typing import Optional
 
-
 _GETDSS_RE = re.compile(r"function\s+getdss\s*\(\s*\)\s*\{\s*return\s+'(\d+)'")
 _TTL = 300
 
 
 class DsFetcher:
+
     def __init__(
         self,
         app_id: str,
@@ -43,21 +43,15 @@ class DsFetcher:
     ) -> tuple[str, str]:
         """Return the server anchor and its DS program from one cached fetch."""
         now = time.time()
-        if (
-            not force
-            and self._value
-            and self._program
-            and now - self._fetched_at < self._ttl
-        ):
+        print('DsFetcher.get_bundle now:', now)
+        if (not force and self._value and self._program
+                and now - self._fetched_at < self._ttl):
             return self._value, self._program
         with self._lock:
             now = time.time()
-            if (
-                not force
-                and self._value
-                and self._program
-                and now - self._fetched_at < self._ttl
-            ):
+            print('DsFetcher.get_bundle _lock now:', now)
+            if (not force and self._value and self._program
+                    and now - self._fetched_at < self._ttl):
                 return self._value, self._program
             try:
                 value, program = self._fetch(
@@ -71,9 +65,11 @@ class DsFetcher:
             except Exception as exc:
                 if self._value and self._program:
                     return self._value, self._program
+                print(
+                    f'DsFetcher.get_bundle ds fetch failed for appId={self.app_id}: {exc}'
+                )
                 raise RuntimeError(
-                    f'ds fetch failed for appId={self.app_id}: {exc}'
-                ) from exc
+                    f'ds fetch failed for appId={self.app_id}: {exc}') from exc
 
     def _fetch(
         self,
@@ -81,13 +77,13 @@ class DsFetcher:
         http_client=None,
     ) -> tuple[str, str]:
         headers = {
-            'User-Agent': (
-                'Mozilla/5.0 (Windows NT 10.0; Win64; x64) '
-                'AppleWebKit/537.36 (KHTML, like Gecko) '
-                'Chrome/155.0.0.0 Safari/537.36'
-            ),
-            'Referer': self.referer,
-            'Accept': '*/*',
+            'User-Agent': ('Mozilla/5.0 (Windows NT 10.0; Win64; x64) '
+                           'AppleWebKit/537.36 (KHTML, like Gecko) '
+                           'Chrome/155.0.0.0 Safari/537.36'),
+            'Referer':
+            self.referer,
+            'Accept':
+            '*/*',
         }
         if http_client is None:
             import requests
@@ -110,7 +106,8 @@ class DsFetcher:
         if not match:
             raise ValueError('ds response does not contain getdss()')
         if '_dsf' not in response.text and '__$c' not in response.text:
-            raise ValueError('ds response does not contain the DS runtime program')
+            raise ValueError(
+                'ds response does not contain the DS runtime program')
         return match.group(1), response.text
 
     def peek(self) -> Optional[str]:

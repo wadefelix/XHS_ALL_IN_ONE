@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 from typing import Any, TYPE_CHECKING
 from urllib.parse import urlencode
+from loguru import logger
 
 from xhs_utils.xhs_core.params import (
     generate_x_b3_traceid,
@@ -18,82 +19,210 @@ if TYPE_CHECKING:
     from .auth import XHSCreatorAuth
     from .state import CreatorDeviceProfile
 
-
-CREATOR_SEC_CH_UA = (
-    '"Google Chrome";v="155", "Chromium";v="155", '
-    '"Not(A:Brand";v="24"'
-)
+CREATOR_SEC_CH_UA = ('"Google Chrome";v="155", "Chromium";v="155", '
+                     '"Not(A:Brand";v="24"')
 CREATOR_CURRENT_BROWSER_UA = (
     'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
-    '(KHTML, like Gecko) Chrome/155.0.0.0 Safari/537.36'
-)
+    '(KHTML, like Gecko) Chrome/155.0.0.0 Safari/537.36')
 # Chrome 152's XHR/fetch requests on the Creator publish page use the short
 # language list.  The longer list is only observed on the cross-origin media
 # PUT upload and must not be reused for signed Creator API requests.
 CREATOR_ACCEPT_LANGUAGE = 'zh-CN,zh;q=0.9'
 CREATOR_NAVIGATION_HEADER_ORDER = (
-    'upgrade-insecure-requests', 'user-agent', 'sec-ch-ua',
-    'sec-ch-ua-mobile', 'sec-ch-ua-platform', 'accept', 'accept-encoding',
-    'accept-language', 'cookie', 'priority', 'sec-fetch-dest',
-    'sec-fetch-mode', 'sec-fetch-site', 'sec-fetch-user',
+    'upgrade-insecure-requests',
+    'user-agent',
+    'sec-ch-ua',
+    'sec-ch-ua-mobile',
+    'sec-ch-ua-platform',
+    'accept',
+    'accept-encoding',
+    'accept-language',
+    'cookie',
+    'priority',
+    'sec-fetch-dest',
+    'sec-fetch-mode',
+    'sec-fetch-site',
+    'sec-fetch-user',
 )
 CREATOR_HONEYPOT_HEADER_ORDER = (
-    'referer', 'user-agent', 'accept', 'content-type', 'accept-encoding',
-    'accept-language', 'cookie', 'origin', 'priority', 'sec-fetch-dest',
-    'sec-fetch-mode', 'sec-fetch-site',
+    'referer',
+    'user-agent',
+    'accept',
+    'content-type',
+    'accept-encoding',
+    'accept-language',
+    'cookie',
+    'origin',
+    'priority',
+    'sec-fetch-dest',
+    'sec-fetch-mode',
+    'sec-fetch-site',
 )
 CREATOR_REDCAPTCHA_HEADER_ORDER = (
-    'referer', 'x-xray-traceid', 'x-t', 'x-b3-traceid', 'x-s-common',
-    'user-agent', 'accept', 'content-type', 'x-s', 'accept-encoding',
-    'accept-language', 'cookie', 'origin', 'priority', 'sec-fetch-dest',
-    'sec-fetch-mode', 'sec-fetch-site',
+    'referer',
+    'x-xray-traceid',
+    'x-t',
+    'x-b3-traceid',
+    'x-s-common',
+    'user-agent',
+    'accept',
+    'content-type',
+    'x-s',
+    'accept-encoding',
+    'accept-language',
+    'cookie',
+    'origin',
+    'priority',
+    'sec-fetch-dest',
+    'sec-fetch-mode',
+    'sec-fetch-site',
 )
 CREATOR_SECURITY_HEADER_ORDER = (
-    'authorization', 'referer', 'x-t', 'x-s-common', 'user-agent', 'accept',
-    'content-type', 'x-s', 'accept-encoding', 'accept-language', 'cookie',
-    'origin', 'priority', 'sec-fetch-dest', 'sec-fetch-mode',
+    'authorization',
+    'referer',
+    'x-t',
+    'x-s-common',
+    'user-agent',
+    'accept',
+    'content-type',
+    'x-s',
+    'accept-encoding',
+    'accept-language',
+    'cookie',
+    'origin',
+    'priority',
+    'sec-fetch-dest',
+    'sec-fetch-mode',
     'sec-fetch-site',
 )
 CREATOR_SIGNED_GET_HEADER_ORDER = (
-    'authorization', 'referer', 'x-xray-traceid', 'x-t', 'x-b3-traceid',
-    'x-s-common', 'user-agent', 'accept', 'x-s', 'accept-encoding',
-    'accept-language', 'cookie', 'priority', 'sec-fetch-dest',
-    'sec-fetch-mode', 'sec-fetch-site',
+    'authorization',
+    'referer',
+    'x-xray-traceid',
+    'x-t',
+    'x-b3-traceid',
+    'x-s-common',
+    'user-agent',
+    'accept',
+    'x-s',
+    'accept-encoding',
+    'accept-language',
+    'cookie',
+    'priority',
+    'sec-fetch-dest',
+    'sec-fetch-mode',
+    'sec-fetch-site',
 )
 CREATOR_SIGNED_POST_HEADER_ORDER = (
-    'authorization', 'referer', 'x-xray-traceid', 'x-t', 'x-b3-traceid',
-    'x-s-common', 'user-agent', 'accept', 'content-type', 'x-s',
-    'accept-encoding', 'accept-language', 'cookie', 'origin', 'priority',
-    'sec-fetch-dest', 'sec-fetch-mode', 'sec-fetch-site',
+    'authorization',
+    'referer',
+    'x-xray-traceid',
+    'x-t',
+    'x-b3-traceid',
+    'x-s-common',
+    'user-agent',
+    'accept',
+    'content-type',
+    'x-s',
+    'accept-encoding',
+    'accept-language',
+    'cookie',
+    'origin',
+    'priority',
+    'sec-fetch-dest',
+    'sec-fetch-mode',
+    'sec-fetch-site',
 )
 CREATOR_CAS_GET_HEADER_ORDER = (
-    'authorization', 'referer', 'x-t', 'x-s-common', 'user-agent', 'accept',
-    'x-ratelimit-meta', 'x-s', 'accept-encoding',
-    'accept-language', 'cookie', 'origin', 'priority', 'sec-fetch-dest',
-    'sec-fetch-mode', 'sec-fetch-site',
+    'authorization',
+    'referer',
+    'x-t',
+    'x-s-common',
+    'user-agent',
+    'accept',
+    'x-ratelimit-meta',
+    'x-s',
+    'accept-encoding',
+    'accept-language',
+    'cookie',
+    'origin',
+    'priority',
+    'sec-fetch-dest',
+    'sec-fetch-mode',
+    'sec-fetch-site',
 )
 CREATOR_CAS_POST_HEADER_ORDER = (
-    'authorization', 'referer', 'x-t', 'x-s-common', 'user-agent', 'accept',
-    'x-ratelimit-meta', 'content-type', 'x-s', 'accept-encoding',
-    'accept-language', 'cookie', 'origin', 'priority', 'sec-fetch-dest',
-    'sec-fetch-mode', 'sec-fetch-site',
+    'authorization',
+    'referer',
+    'x-t',
+    'x-s-common',
+    'user-agent',
+    'accept',
+    'x-ratelimit-meta',
+    'content-type',
+    'x-s',
+    'accept-encoding',
+    'accept-language',
+    'cookie',
+    'origin',
+    'priority',
+    'sec-fetch-dest',
+    'sec-fetch-mode',
+    'sec-fetch-site',
 )
 CREATOR_CAS_GET_NO_RATE_HEADER_ORDER = (
-    'authorization', 'referer', 'x-t', 'x-s-common', 'user-agent', 'accept',
-    'x-s', 'accept-encoding', 'accept-language', 'cookie', 'origin', 'priority',
-    'sec-fetch-dest', 'sec-fetch-mode', 'sec-fetch-site',
+    'authorization',
+    'referer',
+    'x-t',
+    'x-s-common',
+    'user-agent',
+    'accept',
+    'x-s',
+    'accept-encoding',
+    'accept-language',
+    'cookie',
+    'origin',
+    'priority',
+    'sec-fetch-dest',
+    'sec-fetch-mode',
+    'sec-fetch-site',
 )
 CREATOR_CAS_POST_NO_RATE_HEADER_ORDER = (
-    'authorization', 'referer', 'x-t', 'x-s-common', 'user-agent', 'accept',
-    'content-type', 'x-s', 'accept-encoding', 'accept-language', 'cookie',
-    'origin', 'priority', 'sec-fetch-dest', 'sec-fetch-mode',
+    'authorization',
+    'referer',
+    'x-t',
+    'x-s-common',
+    'user-agent',
+    'accept',
+    'content-type',
+    'x-s',
+    'accept-encoding',
+    'accept-language',
+    'cookie',
+    'origin',
+    'priority',
+    'sec-fetch-dest',
+    'sec-fetch-mode',
     'sec-fetch-site',
 )
 CREATOR_LOGIN_USER_INFO_HEADER_ORDER = (
-    'authorization', 'referer', 'x-xray-traceid', 'x-t', 'x-b3-traceid',
-    'x-s-common', 'user-agent', 'accept', 'content-type', 'x-s',
-    'accept-encoding', 'accept-language', 'cookie', 'priority',
-    'sec-fetch-dest', 'sec-fetch-mode', 'sec-fetch-site',
+    'authorization',
+    'referer',
+    'x-xray-traceid',
+    'x-t',
+    'x-b3-traceid',
+    'x-s-common',
+    'user-agent',
+    'accept',
+    'content-type',
+    'x-s',
+    'accept-encoding',
+    'accept-language',
+    'cookie',
+    'priority',
+    'sec-fetch-dest',
+    'sec-fetch-mode',
+    'sec-fetch-site',
 )
 
 
@@ -102,7 +231,7 @@ def build_creator_navigation_headers(headers, cookies=None):
         headers,
         order=CREATOR_NAVIGATION_HEADER_ORDER,
         cookies=cookies,
-        optional=('cookie',),
+        optional=('cookie', ),
     )
 
 
@@ -136,20 +265,19 @@ def build_creator_business_headers(headers, cookies=None, *, method='GET'):
     """
     if 'x-rap-param' in {str(key).lower() for key in headers}:
         raise RuntimeError(
-            'Creator RAP Header order is not verified by this builder'
-        )
-    order = (
-        CREATOR_SIGNED_GET_HEADER_ORDER
-        if str(method).upper() == 'GET'
-        else CREATOR_SIGNED_POST_HEADER_ORDER
-    )
+            'Creator RAP Header order is not verified by this builder')
+    order = (CREATOR_SIGNED_GET_HEADER_ORDER if str(method).upper() == 'GET'
+             else CREATOR_SIGNED_POST_HEADER_ORDER)
     return ordered_wire_headers(headers, order=order, cookies=cookies)
 
 
 def splice_str(api, params):
     """Creator CAS keeps the URL scheme colon unescaped in query values."""
     return api + '?' + urlencode(
-        {key: '' if value is None else value for key, value in params.items()},
+        {
+            key: '' if value is None else value
+            for key, value in params.items()
+        },
         doseq=True,
         safe=':',
     )
@@ -169,19 +297,27 @@ def get_request_headers_template(
 ) -> dict:
     context = sign_context or {}
     headers = {
-        'user-agent': context.get(
+        'user-agent':
+        context.get(
             'userAgent',
             'Mozilla/5.0 (Windows NT 10.0; Win64; x64) '
             'AppleWebKit/537.36 (KHTML, like Gecko) '
             'Chrome/155.0.0.0 Safari/537.36',
         ),
-        'accept': 'application/json, text/plain, */*',
-        'accept-language': CREATOR_ACCEPT_LANGUAGE,
-        'sec-fetch-dest': 'empty',
-        'sec-fetch-mode': 'cors',
-        'sec-fetch-site': sec_fetch_site,
-        'referer': referer,
-        'priority': 'u=1, i',
+        'accept':
+        'application/json, text/plain, */*',
+        'accept-language':
+        CREATOR_ACCEPT_LANGUAGE,
+        'sec-fetch-dest':
+        'empty',
+        'sec-fetch-mode':
+        'cors',
+        'sec-fetch-site':
+        sec_fetch_site,
+        'referer':
+        referer,
+        'priority':
+        'u=1, i',
     }
     if include_authorization:
         headers['authorization'] = ''
@@ -286,16 +422,13 @@ def generate_profile_request_params(
     if not cookies.get('a1'):
         raise ValueError('Creator profile Cookie must contain a1')
     context = profile.next_sign_context(tier=tier, mns_profile=mns_profile)
-    b1 = (
-        profile.current_b1(context['now'], profile_name=b1_profile)
-        if b1_value is None
-        else str(b1_value)
-    )
-    dsl_pair = (
-        profile.dsl_pair(context['now'])
-        if dsl_pair_value is None
-        else str(dsl_pair_value)
-    )
+    b1 = (profile.current_b1(context['now'], profile_name=b1_profile)
+          if b1_value is None else str(b1_value))
+    dsl_pair = (profile.dsl_pair(context['now'])
+                if dsl_pair_value is None else str(dsl_pair_value))
+    #logger.info(
+    #    f'generate_profile_request_params: {len(dsl_pair_value)=}, {len(dsl_pair)=}'
+    #)
     result = run_signer(
         api,
         data,
@@ -340,7 +473,8 @@ def generate_xsc(
     headers, _, _ = generate_request_params(auth, api, data, method, **kwargs)
     return {
         key: headers[key]
-        for key in ('x-s', 'x-t', 'x-s-common', 'x-b3-traceid', 'x-xray-traceid')
+        for key in ('x-s', 'x-t', 'x-s-common', 'x-b3-traceid',
+                    'x-xray-traceid')
     }
 
 

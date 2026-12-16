@@ -30,15 +30,12 @@ from xhs_utils.xhs_creator.state import (
     cookie_header,
 )
 
-
 CREATOR_WEB_BUILD = '1.26.0'
 CREATOR_WEBPROFILE_SDK = '4.3.6'
 CREATOR_LOGIN_ACCEPT_LANGUAGE = 'zh-CN,zh;q=0.9'
-CREATOR_USER_AGENT = (
-    'Mozilla/5.0 (Windows NT 10.0; Win64; x64) '
-    'AppleWebKit/537.36 (KHTML, like Gecko) '
-    'Chrome/155.0.0.0 Safari/537.36'
-)
+CREATOR_USER_AGENT = ('Mozilla/5.0 (Windows NT 10.0; Win64; x64) '
+                      'AppleWebKit/537.36 (KHTML, like Gecko) '
+                      'Chrome/155.0.0.0 Safari/537.36')
 _GETDSS_RE = re.compile(r"function\s+getdss\s*\(\s*\)\s*\{\s*return\s+'(\d+)'")
 _SECURITY_COOKIE_LENGTHS = {
     'websectiga': 64,
@@ -61,10 +58,14 @@ _SECURITY_COOKIE_LENGTHS = {
 
 def _order_creator_login_cookies(cookies: dict) -> dict:
     """保持字段到达顺序，仅把 loadts 移到末尾，对齐浏览器 CAS 请求 Cookie。"""
-    ordered = {name: value for name, value in cookies.items() if name != 'loadts'}
+    ordered = {
+        name: value
+        for name, value in cookies.items() if name != 'loadts'
+    }
     if 'loadts' in cookies:
         ordered['loadts'] = cookies['loadts']
     return ordered
+
 
 QR_STATUS_ERROR = 0
 QR_STATUS_SUCCESS = 1
@@ -167,11 +168,8 @@ class XHSCreatorLoginApi:
         )
         # 仅 customer 域、且安全 Cookie 已就绪的 CAS 请求需要浏览器字段顺序；
         # 匿名早期请求（无 gid/websectiga）保持原顺序以匹配浏览器早期状态。
-        if (
-            url_host(url) == self.platform_config.host('login')
-            and 'gid' in ordered
-            and 'websectiga' in ordered
-        ):
+        if (url_host(url) == self.platform_config.host('login')
+                and 'gid' in ordered and 'websectiga' in ordered):
             return _order_creator_login_cookies(ordered)
         return ordered
 
@@ -226,7 +224,8 @@ class XHSCreatorLoginApi:
         return headers, cookies, body
 
     def _add_service_ratelimit_header(self, headers):
-        headers['x-ratelimit-meta'] = f'host={self.platform_config.host("web")}'
+        headers[
+            'x-ratelimit-meta'] = f'host={self.platform_config.host("web")}'
 
     def _debug_dump(
         self,
@@ -246,8 +245,13 @@ class XHSCreatorLoginApi:
         lines = [f'==== DEBUG {label} ====']
         if request_headers is not None:
             for key in (
-                'x-ratelimit-meta', 'x-t', 'x-s', 'x-s-common',
-                'origin', 'referer', 'cookie',
+                    'x-ratelimit-meta',
+                    'x-t',
+                    'x-s',
+                    'x-s-common',
+                    'origin',
+                    'referer',
+                    'cookie',
             ):
                 if key in request_headers:
                     lines.append(f'  req {key}: {request_headers[key]}')
@@ -280,22 +284,31 @@ class XHSCreatorLoginApi:
         # cross-subdomain Cookie fields. Host-only navigation Cookies such as
         # acw_tc must not be flattened into the shared Creator Cookie map.
         navigation_headers = build_creator_navigation_headers({
-            'upgrade-insecure-requests': '1',
-            'user-agent': CREATOR_USER_AGENT,
-            'sec-ch-ua': CREATOR_SEC_CH_UA,
-            'sec-ch-ua-mobile': '?0',
-            'sec-ch-ua-platform': '"Windows"',
-            'accept': (
-                'text/html,application/xhtml+xml,application/xml;q=0.9,'
-                'image/avif,image/webp,image/apng,*/*;q=0.8,'
-                'application/signed-exchange;v=b3;q=0.7'
-            ),
-            'accept-language': CREATOR_LOGIN_ACCEPT_LANGUAGE,
-            'priority': 'u=0, i',
-            'sec-fetch-dest': 'document',
-            'sec-fetch-mode': 'navigate',
-            'sec-fetch-site': 'none',
-            'sec-fetch-user': '?1',
+            'upgrade-insecure-requests':
+            '1',
+            'user-agent':
+            CREATOR_USER_AGENT,
+            'sec-ch-ua':
+            CREATOR_SEC_CH_UA,
+            'sec-ch-ua-mobile':
+            '?0',
+            'sec-ch-ua-platform':
+            '"Windows"',
+            'accept': ('text/html,application/xhtml+xml,application/xml;q=0.9,'
+                       'image/avif,image/webp,image/apng,*/*;q=0.8,'
+                       'application/signed-exchange;v=b3;q=0.7'),
+            'accept-language':
+            CREATOR_LOGIN_ACCEPT_LANGUAGE,
+            'priority':
+            'u=0, i',
+            'sec-fetch-dest':
+            'document',
+            'sec-fetch-mode':
+            'navigate',
+            'sec-fetch-site':
+            'none',
+            'sec-fetch-user':
+            '?1',
         })
         response = self.http.get(
             self.creator_url + '/login',
@@ -322,7 +335,8 @@ class XHSCreatorLoginApi:
             self._complete_security()
         return self.profile.cookie_map
 
-    def bootstrap_publish_navigation(self, *, path: str = '/publish/publish?source=official'):
+    def bootstrap_publish_navigation(
+            self, *, path: str = '/publish/publish?source=official'):
         """Load the authenticated Creator publish document once.
 
         A PC QR/SMS session carries the shared ``web_session``/``id_token``
@@ -337,24 +351,36 @@ class XHSCreatorLoginApi:
         The response body is intentionally ignored.  Only response cookies
         and host-scoped edge cookies are merged into the login profile.
         """
-        navigation_headers = build_creator_navigation_headers({
-            'upgrade-insecure-requests': '1',
-            'user-agent': CREATOR_USER_AGENT,
-            'sec-ch-ua': CREATOR_SEC_CH_UA,
-            'sec-ch-ua-mobile': '?0',
-            'sec-ch-ua-platform': '"Windows"',
-            'accept': (
-                'text/html,application/xhtml+xml,application/xml;q=0.9,'
-                'image/avif,image/webp,image/apng,*/*;q=0.8,'
-                'application/signed-exchange;v=b3;q=0.7'
-            ),
-            'accept-language': CREATOR_LOGIN_ACCEPT_LANGUAGE,
-            'priority': 'u=0, i',
-            'sec-fetch-dest': 'document',
-            'sec-fetch-mode': 'navigate',
-            'sec-fetch-site': 'same-site',
-            'sec-fetch-user': '?1',
-        }, self._cookies_for_url(self.creator_url, self.profile.cookie_map))
+        navigation_headers = build_creator_navigation_headers(
+            {
+                'upgrade-insecure-requests':
+                '1',
+                'user-agent':
+                CREATOR_USER_AGENT,
+                'sec-ch-ua':
+                CREATOR_SEC_CH_UA,
+                'sec-ch-ua-mobile':
+                '?0',
+                'sec-ch-ua-platform':
+                '"Windows"',
+                'accept':
+                ('text/html,application/xhtml+xml,application/xml;q=0.9,'
+                 'image/avif,image/webp,image/apng,*/*;q=0.8,'
+                 'application/signed-exchange;v=b3;q=0.7'),
+                'accept-language':
+                CREATOR_LOGIN_ACCEPT_LANGUAGE,
+                'priority':
+                'u=0, i',
+                'sec-fetch-dest':
+                'document',
+                'sec-fetch-mode':
+                'navigate',
+                'sec-fetch-site':
+                'same-site',
+                'sec-fetch-user':
+                '?1',
+            }, self._cookies_for_url(self.creator_url,
+                                     self.profile.cookie_map))
         before_keys = set(self.profile.cookie_map)
         response = self.http.get(
             self.creator_url + str(path),
@@ -437,13 +463,13 @@ class XHSCreatorLoginApi:
             'appId': 'ugc',
         }
         headers, cookies, body = self._signed(
-            '/api/sec/v1/scripting', ds_body, 'POST',
+            '/api/sec/v1/scripting',
+            ds_body,
+            'POST',
             tier='0201',
             mns_profile=None,
             b1_profile='login',
-            dsl_pair_value=(
-                f'{self.profile.session.loadts};undefined'
-            ),
+            dsl_pair_value=(f'{self.profile.session.loadts};undefined'),
         )
         headers['content-type'] = 'application/json'
         headers = build_creator_login_headers(
@@ -491,11 +517,8 @@ class XHSCreatorLoginApi:
         # Only skip activation when both the ready flag and the actual DS
         # material are present; otherwise the first 0101 request would omit
         # ``dsProgram`` and fail the exact ``_dsf`` signer gate.
-        if (
-            self.profile.session.security_ready
-            and self.profile.dsl
-            and self.profile.ds_program
-        ):
+        if (self.profile.session.security_ready and self.profile.dsl
+                and self.profile.ds_program):
             return
         if not self._pending_dsl or not self._pending_ds_program:
             dsl, program = get_ds_bundle(
@@ -521,15 +544,15 @@ class XHSCreatorLoginApi:
         # mns0201/nop.  Its X-S-Common already contains the generated page b1;
         # only the DSL half is unavailable at this point.
         headers, cookies, body = self._signed(
-            '/api/redcaptcha/v2/getconfig', {}, 'POST',
+            '/api/redcaptcha/v2/getconfig',
+            {},
+            'POST',
             include_trace_headers=True,
             include_authorization=False,
             tier='0201',
             mns_profile=None,
             b1_profile='login',
-            dsl_pair_value=(
-                f'{self.profile.session.loadts};undefined'
-            ),
+            dsl_pair_value=(f'{self.profile.session.loadts};undefined'),
         )
         headers = build_creator_login_headers(
             headers,
@@ -555,13 +578,13 @@ class XHSCreatorLoginApi:
 
         sbt_body = {'callFrom': 'creator-platform', 'appId': 'ugc'}
         headers, cookies, body = self._signed(
-            '/api/sec/v1/sbtsource', sbt_body, 'POST',
+            '/api/sec/v1/sbtsource',
+            sbt_body,
+            'POST',
             tier='0201',
             mns_profile=None,
             b1_profile='login',
-            dsl_pair_value=(
-                f'{self.profile.session.loadts};undefined'
-            ),
+            dsl_pair_value=(f'{self.profile.session.loadts};undefined'),
         )
         headers = build_creator_login_headers(
             headers,
@@ -598,7 +621,8 @@ class XHSCreatorLoginApi:
         # login_callback 与 login_ready 的 0101/a1 档位。
         self._activate_security()
         if not self.profile.session.security_ready:
-            raise RuntimeError('Creator DS program was not activated after bootstrap')
+            raise RuntimeError(
+                'Creator DS program was not activated after bootstrap')
         self._fetch_websectiga()
         self._require_security_cookies(('websectiga', 'sec_poison_id'))
         self._fetch_gid()
@@ -614,11 +638,11 @@ class XHSCreatorLoginApi:
             value = str(values.get(name) or '')
             expected = _SECURITY_COOKIE_LENGTHS[name]
             if len(value) != expected:
-                invalid.append(f'{name}(length={len(value)}, expected={expected})')
+                invalid.append(
+                    f'{name}(length={len(value)}, expected={expected})')
         if invalid:
-            raise RuntimeError(
-                'Creator security bootstrap incomplete: ' + ', '.join(invalid)
-            )
+            raise RuntimeError('Creator security bootstrap incomplete: ' +
+                               ', '.join(invalid))
 
     def _fetch_websectiga(self) -> str:
         api = '/api/sec/v1/scripting'
@@ -652,12 +676,15 @@ class XHSCreatorLoginApi:
                 f'Creator scripting response is not JSON (HTTP {response.status_code})'
             ) from error
         data_obj = result.get('data') or {}
-        sec_poison_id = data_obj.get('secPoisonId') or data_obj.get('sec_poison_id')
+        sec_poison_id = data_obj.get('secPoisonId') or data_obj.get(
+            'sec_poison_id')
         if not sec_poison_id:
-            raise RuntimeError('Creator scripting response missing sec_poison_id')
+            raise RuntimeError(
+                'Creator scripting response missing sec_poison_id')
         code = str(data_obj.get('data') or '')
         if not code:
-            raise RuntimeError('Creator scripting response missing JSVMP program')
+            raise RuntimeError(
+                'Creator scripting response missing JSVMP program')
         try:
             websectiga = generate_websectiga(
                 code,
@@ -690,8 +717,7 @@ class XHSCreatorLoginApi:
             self.profile.profile_data_options(
                 location=self.creator_url + '/login',
                 referer=self.creator_url + '/login',
-            )
-        )
+            ))
         data = {
             'platform': 'Windows',
             'sdkVersion': CREATOR_WEBPROFILE_SDK,
@@ -763,7 +789,8 @@ class XHSCreatorLoginApi:
         values = self._merge_response_cookies(response)
         result = response.json()
         if not result.get('success'):
-            return False, self._response_message(response, result, '获取二维码失败'), None
+            return False, self._response_message(response, result,
+                                                 '获取二维码失败'), None
         data_obj = result.get('data') or {}
         if not all(key in data_obj for key in ('id', 'url')):
             return False, result.get('msg', '二维码响应缺少必要字段'), {
@@ -774,7 +801,8 @@ class XHSCreatorLoginApi:
             'cookies': values,
             'qr_id': data_obj['id'],
             'qr_url': data_obj['url'],
-            'support_channels': data_obj.get('support_qr_code_channel_infos', []),
+            'support_channels': data_obj.get('support_qr_code_channel_infos',
+                                             []),
         }
 
     def _build_zone_request(self, cookies=None):
@@ -826,7 +854,9 @@ class XHSCreatorLoginApi:
             ),
             label='zones',
         )
-        self._debug_dump('zones (GET, 0101/a1)', request_headers=headers, response=response)
+        self._debug_dump('zones (GET, 0101/a1)',
+                         request_headers=headers,
+                         response=response)
         values = self._merge_response_cookies(response)
         result = response.json()
         return result.get('success', False), result.get('data') or [], values
@@ -889,9 +919,7 @@ class XHSCreatorLoginApi:
 
     def query_session(self, cookies=None) -> dict:
         """Run the browser's automatic ``type=tgt`` session probe."""
-        return self._send_session_request(
-            self._build_session_request(cookies)
-        )
+        return self._send_session_request(self._build_session_request(cookies))
 
     def check_session(self, cookies=None):
         detail = self.query_session(cookies)
@@ -939,7 +967,8 @@ class XHSCreatorLoginApi:
                 '二维码状态响应缺少 status',
             )
         return {
-            'success': bool(result.get('success') and status == QR_STATUS_SUCCESS),
+            'success':
+            bool(result.get('success') and status == QR_STATUS_SUCCESS),
             'message': message,
             'status': status,
             'ticket': str(data_obj.get('ticket') or ''),
@@ -965,7 +994,21 @@ class XHSCreatorLoginApi:
         referer=None,
     ):
         if cookies:
+            logger.info(
+                f'get_user_info: self.profile.update_cookies({cookies=})')
             self.profile.update_cookies(cookies)
+            self.profile.session.security_ready = False
+        if not dsl_pair_value:
+            from xhs_utils.xhs_creator.dsl import get_ds_bundle
+            dsl, program = get_ds_bundle(
+                proxies=self.proxies,
+                force=True,
+                http_client=self.http,
+            )
+            self.profile.dsl = dsl
+            self.profile.ds_program = program
+            logger.info(f'get_user_info: {dsl_pair_value=}, {dsl=}')
+            dsl_pair_value = f'{dsl}:{program}'
         api = '/api/galaxy/user/info'
         headers, cookie_map, _ = self._signed(
             api,
@@ -981,20 +1024,32 @@ class XHSCreatorLoginApi:
             b1_value=b1_value,
             dsl_pair_value=dsl_pair_value,
         )
+        logger.info('get_user_info:self._signed')
         headers['content-type'] = 'application/json;charset=UTF-8'
+        logger.debug(
+            'get_user_info:build_creator_login_headers: headers items num' +
+            str(len(headers)))
         headers = build_creator_login_headers(
             headers,
             self._cookies_for_url(self.creator_url, cookie_map),
             kind='login-user-info',
         )
-        response = self.http.get(
-            self.creator_url + api,
-            headers=headers,
-            proxies=self.proxies,
-            timeout=REQUEST_TIMEOUT,
-        )
+        logger.info('get_user_info:build_creator_login_headers: cookies ' +
+                    self._cookies_for_url(self.creator_url, cookie_map))
+        try:
+            response = self.http.get(
+                self.creator_url + api,
+                headers=headers,
+                proxies=self.proxies,
+                timeout=REQUEST_TIMEOUT,
+            )
+            # Failed to perform, curl: (55) Failed sending data to the peer. See https://curl.se/libcurl/c/libcurl-errors.html first for more details.
+        except Exception as exc:
+            logger.error('get_user_info: http get exception:' + str(exc))
+            raise Exception('get_user_info: http get exception') from exc
         values = self._merge_response_cookies(response)
         result = response.json()
+        logger.info('get_user_info:get api response: ' + response.body)
         return result.get('success', False), result.get('data') or {}, values
 
     def send_phone_code(self, phone, cookies=None, zone='86'):
@@ -1039,11 +1094,8 @@ class XHSCreatorLoginApi:
         success = bool(result.get('success'))
         message = result.get('msg') or result.get('message')
         if not message:
-            message = (
-                '成功'
-                if success
-                else self._response_message(response, result, '发送验证码失败')
-            )
+            message = ('成功' if success else self._response_message(
+                response, result, '发送验证码失败'))
         return (
             success,
             str(message),
@@ -1090,11 +1142,8 @@ class XHSCreatorLoginApi:
         success = bool(result.get('success'))
         message = result.get('msg') or result.get('message')
         if not message:
-            message = (
-                '成功'
-                if success
-                else self._response_message(response, result, '手机号登录失败')
-            )
+            message = ('成功' if success else self._response_message(
+                response, result, '手机号登录失败'))
         return success, str(message), {
             'cookies': values,
             'res_json': result,
@@ -1137,14 +1186,11 @@ class XHSCreatorLoginApi:
         if not success:
             logger.error('Creator 用户信息验收失败，不能判定为登录成功')
             return None
-        logger.info(
-            f'用户: {user_info.get("userName", "未知")} '
-            f'(RedID: {user_info.get("redId", "未知")})'
-        )
+        logger.info(f'用户: {user_info.get("userName", "未知")} '
+                    f'(RedID: {user_info.get("redId", "未知")})')
         logger.success('Creator 登录成功，Cookie 已通过返回值交给调用方')
         return self.cookies_to_str(
-            self._cookies_for_url(self.creator_url, values)
-        )
+            self._cookies_for_url(self.creator_url, values))
 
     @staticmethod
     def show_qrcode_terminal(url):
@@ -1180,8 +1226,7 @@ class XHSCreatorLoginApi:
                 if not accepted:
                     return None
                 return self.cookies_to_str(
-                    self._cookies_for_url(self.creator_url)
-                )
+                    self._cookies_for_url(self.creator_url))
 
             self._complete_security()
             cookies = self.profile.cookie_map
@@ -1192,8 +1237,7 @@ class XHSCreatorLoginApi:
             # 406 是按设备会话标记的概率闸门：同会话重发无效，整包重建后再试
             logger.warning(
                 f'当前设备会话被边缘拒绝（{message}），'
-                f'重建匿名设备重试 ({attempt}/{LOGIN_SESSION_MAX_ATTEMPTS})'
-            )
+                f'重建匿名设备重试 ({attempt}/{LOGIN_SESSION_MAX_ATTEMPTS})')
             self._reset_anonymous_session()
         else:
             logger.error(f'获取二维码失败: {message}')
@@ -1242,8 +1286,7 @@ class XHSCreatorLoginApi:
                 if not accepted:
                     return None
                 return self.cookies_to_str(
-                    self._cookies_for_url(self.creator_url)
-                )
+                    self._cookies_for_url(self.creator_url))
 
             self._complete_security()
             cookies = self.profile.cookie_map
@@ -1256,8 +1299,7 @@ class XHSCreatorLoginApi:
             # 与 qr-code 相同的按会话概率闸门：整包重建后再发
             logger.warning(
                 f'当前设备会话被边缘拒绝（{message}），'
-                f'重建匿名设备重试 ({attempt}/{LOGIN_SESSION_MAX_ATTEMPTS})'
-            )
+                f'重建匿名设备重试 ({attempt}/{LOGIN_SESSION_MAX_ATTEMPTS})')
             self._reset_anonymous_session()
         else:
             logger.error(f'发送失败: {message}')

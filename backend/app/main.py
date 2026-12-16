@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from contextlib import asynccontextmanager
 from pathlib import Path
+import logging
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -14,14 +15,19 @@ from backend.app.core.config import get_settings
 from backend.app.core.database import init_db
 from backend.app.services.scheduler_service import run_due_auto_tasks, shutdown_due_publish_scheduler, start_due_publish_scheduler
 
+from backend.app.core.logging import setup_logging
+
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     init_db()
     settings = get_settings()
+    setup_logging()
+    logging.info('setup_logging done')
     scheduler = None
     if settings.scheduler_enabled:
-        scheduler = start_due_publish_scheduler(settings.scheduler_interval_seconds)
+        scheduler = start_due_publish_scheduler(
+            settings.scheduler_interval_seconds)
     app.state.scheduler = scheduler
     try:
         yield
@@ -33,7 +39,10 @@ def create_app() -> FastAPI:
     settings = get_settings()
     app = FastAPI(title=settings.api_title, lifespan=lifespan)
 
-    origins = [origin.strip() for origin in settings.backend_cors_origins.split(",") if origin.strip()]
+    origins = [
+        origin.strip() for origin in settings.backend_cors_origins.split(",")
+        if origin.strip()
+    ]
     app.add_middleware(
         CORSMiddleware,
         allow_origins=origins,
@@ -78,15 +87,14 @@ def create_app() -> FastAPI:
             async def _spa_fallback(request, call_next):
                 response = await call_next(request)
                 path = request.url.path
-                if (
-                    response.status_code == 404
-                    and not path.startswith("/api")
-                    and "." not in path.split("/")[-1]
-                ):
+                if (response.status_code == 404 and not path.startswith("/api")
+                        and "." not in path.split("/")[-1]):
                     return FileResponse(str(frontend_dist / "index.html"))
                 return response
 
-            app.mount("/", StaticFiles(directory=str(frontend_dist), html=True), name="frontend")
+            app.mount("/",
+                      StaticFiles(directory=str(frontend_dist), html=True),
+                      name="frontend")
 
     return app
 

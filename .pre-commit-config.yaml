@@ -1,0 +1,5 @@
+repos:
+  - repo: git@github.com:google/yapf.git
+    rev: "v0.43.0" # Use the sha / tag you want to point at
+    hooks:
+      - id: yapf
