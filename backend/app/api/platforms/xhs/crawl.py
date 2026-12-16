@@ -500,11 +500,13 @@ class CrawlNotesRequest(BaseModel):
     cookies: str = ""
     notes_url: str = ""
 
-@router.post("/crawnotes")
+@router.post("/crawlnotes")
 def crawl_data(
     payload: CrawlNotesRequest,
 ):
-    "直接抓取一个note并打包成zip文件下载"
+    """直接抓取一个note并打包成zip文件下载
+    curl -X POST -d @crawlnotes-req.json -H "Content-Type: application/json" -o notes.zip http://localhost/api/xhs/crawl/crawlnotes
+    """
     import traceback
     from fastapi.responses import JSONResponse, FileResponse
     import tempfile
