@@ -50,10 +50,14 @@ def _owner_media_prefix(current_user: User) -> str:
 
 def _validate_owner_media_name(file_name: str, current_user: User) -> str:
     if Path(file_name).name != file_name or ".." in file_name:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Media file not found")
-    valid_prefixes = (_owner_media_prefix(current_user), f"xhs-asset-u{current_user.id}-", f"xhs-upload-u{current_user.id}-")
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND,
+                            detail="Media file not found")
+    valid_prefixes = (_owner_media_prefix(current_user),
+                      f"xhs-asset-u{current_user.id}-",
+                      f"xhs-upload-u{current_user.id}-")
     if not file_name.startswith(valid_prefixes):
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Media file not found")
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND,
+                            detail="Media file not found")
     return file_name
 
 
@@ -90,26 +94,39 @@ def list_user_images(current_user: User = Depends(get_current_user)):
     image_exts = {".jpg", ".jpeg", ".png", ".gif", ".webp"}
     files = []
     if media_dir.is_dir():
-        for f in sorted(media_dir.iterdir(), key=lambda p: p.stat().st_mtime, reverse=True):
+        for f in sorted(media_dir.iterdir(),
+                        key=lambda p: p.stat().st_mtime,
+                        reverse=True):
             if f.name.startswith(prefix) and f.suffix.lower() in image_exts:
-                files.append({"file_name": f.name, "url": f"/api/files/media/{f.name}", "size": f.stat().st_size})
+                files.append({
+                    "file_name": f.name,
+                    "url": f"/api/files/media/{f.name}",
+                    "size": f.stat().st_size
+                })
     return {"items": files}
 
 
 @router.delete("/images/{file_name}")
-def delete_user_image(file_name: str, current_user: User = Depends(get_current_user)):
+def delete_user_image(file_name: str,
+                      current_user: User = Depends(get_current_user)):
     prefix = f"xhs-upload-u{current_user.id}-"
-    if Path(file_name).name != file_name or ".." in file_name or not file_name.startswith(prefix):
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Image not found")
+    if Path(
+            file_name
+    ).name != file_name or ".." in file_name or not file_name.startswith(
+            prefix):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND,
+                            detail="Image not found")
     file_path = _media_dir() / file_name
     if not file_path.is_file():
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Image not found")
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND,
+                            detail="Image not found")
     file_path.unlink()
     return {"file_name": file_name, "status": "deleted"}
 
 
 @router.post("/images/compose")
-def compose_image(payload: ComposeImageRequest, current_user: User = Depends(get_current_user)):
+def compose_image(payload: ComposeImageRequest,
+                  current_user: User = Depends(get_current_user)):
     file_name = f"{_owner_media_prefix(current_user)}{uuid4().hex}.png"
     output_path = _media_dir() / file_name
     compose_cover_image(
@@ -121,15 +138,20 @@ def compose_image(payload: ComposeImageRequest, current_user: User = Depends(get
         background_color=payload.background_color,
         accent_color=payload.accent_color,
     )
-    return _serialize_media_file(file_name=file_name, width=payload.width, height=payload.height)
+    return _serialize_media_file(file_name=file_name,
+                                 width=payload.width,
+                                 height=payload.height)
 
 
 @router.post("/images/resize")
-def resize_image(payload: ResizeImageRequest, current_user: User = Depends(get_current_user)):
-    source_file_name = _validate_owner_media_name(payload.source_file_name, current_user)
+def resize_image(payload: ResizeImageRequest,
+                 current_user: User = Depends(get_current_user)):
+    source_file_name = _validate_owner_media_name(payload.source_file_name,
+                                                  current_user)
     source_path = _media_dir() / source_file_name
     if not source_path.is_file():
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Media file not found")
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND,
+                            detail="Media file not found")
 
     extension = "jpg" if payload.format == "jpeg" else "png"
     file_name = f"{_owner_media_prefix(current_user)}{uuid4().hex}.{extension}"
@@ -143,53 +165,76 @@ def resize_image(payload: ResizeImageRequest, current_user: User = Depends(get_c
         image_format=payload.format,
         quality=payload.quality,
     )
-    return _serialize_media_file(file_name=file_name, width=payload.width, height=payload.height)
+    return _serialize_media_file(file_name=file_name,
+                                 width=payload.width,
+                                 height=payload.height)
 
 
 @router.get("/media/{file_name}")
 def download_media(file_name: str):
     if Path(file_name).name != file_name or ".." in file_name:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Media file not found")
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND,
+                            detail="Media file not found")
     file_path = _media_dir() / file_name
     if not file_path.is_file():
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Media file not found")
-    return FileResponse(file_path, filename=file_name, media_type=_media_type(file_name))
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND,
+                            detail="Media file not found")
+    headers = {"Content-Disposition": f"inline; filename='{file_name}'"}
+    media_type = _media_type(file_name)
+    return FileResponse(file_path,
+                        filename=file_name,
+                        media_type=media_type,
+                        headers=headers)
 
 
 @router.get("/exports/{file_name}")
-def download_export(file_name: str, current_user: User = Depends(get_current_user)):
+def download_export(file_name: str,
+                    current_user: User = Depends(get_current_user)):
     if Path(file_name).name != file_name or ".." in file_name:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Export file not found")
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND,
+                            detail="Export file not found")
 
-    owner_prefixes = (f"xhs-notes-u{current_user.id}-", f"xhs-report-u{current_user.id}-")
+    owner_prefixes = (f"xhs-notes-u{current_user.id}-",
+                      f"xhs-report-u{current_user.id}-")
     if not file_name.startswith(owner_prefixes):
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Export file not found")
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND,
+                            detail="Export file not found")
 
     export_dir = Path(get_settings().storage_dir) / "exports"
     file_path = export_dir / file_name
     if not file_path.is_file():
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Export file not found")
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND,
+                            detail="Export file not found")
 
-    return FileResponse(file_path, filename=file_name, media_type=_export_media_type(file_name))
+    return FileResponse(file_path,
+                        filename=file_name,
+                        media_type=_export_media_type(file_name))
 
 
-ALLOWED_UPLOAD_EXTENSIONS = {".jpg", ".jpeg", ".png", ".gif", ".webp", ".mp4", ".mov", ".avi", ".mkv"}
+ALLOWED_UPLOAD_EXTENSIONS = {
+    ".jpg", ".jpeg", ".png", ".gif", ".webp", ".mp4", ".mov", ".avi", ".mkv"
+}
 MAX_UPLOAD_SIZE = 100 * 1024 * 1024
 
 
 @router.post("/upload")
-async def upload_file(file: UploadFile, current_user: User = Depends(get_current_user)):
+async def upload_file(file: UploadFile,
+                      current_user: User = Depends(get_current_user)):
     if not file.filename:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="文件名不能为空")
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST,
+                            detail="文件名不能为空")
     ext = Path(file.filename).suffix.lower()
     if ext not in ALLOWED_UPLOAD_EXTENSIONS:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=f"不支持的文件格式: {ext}")
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST,
+                            detail=f"不支持的文件格式: {ext}")
 
     content = await file.read()
     if len(content) > MAX_UPLOAD_SIZE:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="文件大小超过 100MB 限制")
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST,
+                            detail="文件大小超过 100MB 限制")
 
-    asset_type = "video" if ext in {".mp4", ".mov", ".avi", ".mkv"} else "image"
+    asset_type = "video" if ext in {".mp4", ".mov", ".avi", ".mkv"
+                                    } else "image"
     file_name = f"xhs-upload-u{current_user.id}-{uuid4().hex}{ext}"
     media_dir = _media_dir()
     media_dir.mkdir(parents=True, exist_ok=True)
