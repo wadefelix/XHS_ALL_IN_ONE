@@ -28,6 +28,7 @@ import { useAuth } from "../../hooks/use-auth";
 const { Title, Text, Paragraph } = Typography;
 
 type AuthMode = "login" | "register";
+type LoginPageProps = {register_disabled:boolean}
 
 const credentialsSchema = z.object({
   username: z
@@ -45,7 +46,7 @@ function errorMessage(error: unknown, fallback: string): string {
   return error instanceof Error && error.message ? error.message : fallback;
 }
 
-export function LoginPage() {
+export function LoginPage({register_disabled}:LoginPageProps) {
   const auth = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
@@ -55,6 +56,10 @@ export function LoginPage() {
   const [confirmPassword, setConfirmPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const options = register_disabled ? [{ label: "登录", value: "login" }]:[
+                  { label: "登录", value: "login" },
+                  { label: "注册", value: "register" },
+                ]
 
   async function handleSubmit(event?: FormEvent<HTMLFormElement>) {
     if (event) event.preventDefault();
@@ -241,10 +246,7 @@ export function LoginPage() {
                   setMode(val as AuthMode);
                   setError(null);
                 }}
-                options={[
-                  { label: "登录", value: "login" },
-                  { label: "注册", value: "register" },
-                ]}
+                options={options}
                 block
               />
             </div>

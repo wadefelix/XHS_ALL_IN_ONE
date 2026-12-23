@@ -33,7 +33,7 @@ export function AppRouter() {
           path="/login"
           element={
             <PublicOnlyRoute>
-              <LoginPage />
+              <LoginPage register_disabled={true}/>
             </PublicOnlyRoute>
           }
         />

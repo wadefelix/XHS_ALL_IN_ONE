@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 from typing import Optional
 
 from pydantic import BaseModel, Field
@@ -51,6 +52,8 @@ def _token_response(user: User) -> dict:
 
 @router.post("/register")
 def register(credentials: AuthCredentials, db: Session = Depends(get_db)):
+    if os.environ.get('REGISTER_DISABLED'):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="register disabled")
     username = credentials.username.strip()
     existing_user = db.scalar(select(User).where(User.username == username))
     if existing_user is not None:
