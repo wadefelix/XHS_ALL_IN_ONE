@@ -96,6 +96,17 @@ async function register(credentials: api.AuthCredentials): Promise<void> {
     throw new Error(message);
   }
 }
+async function changePassword(credentials: api.AuthChangePasswordCredentials): Promise<void> {
+  emit({ ...snapshot, error: null });
+  try {
+    const payload = await api.changePassword(credentials);
+    emit({ status: "authenticated", user: payload.user, error: null });
+  } catch (error) {
+    const message = authErrorMessage(error, "账号不存在或密码错误，请检查后重试。");
+    emit({ status: "anonymous", user: null, error: message });
+    throw new Error(message);
+  }
+}
 
 async function logout(): Promise<void> {
   await api.logout();
@@ -115,6 +126,7 @@ export function useAuth() {
     isChecking: current.status === "checking",
     login,
     register,
-    logout
+    logout,
+    changePassword,
   };
 }

@@ -21,6 +21,10 @@ class AuthCredentials(BaseModel):
     password: str = Field(min_length=6, max_length=128)
 
 
+class AuthChangePasswordCredentials(AuthCredentials):
+    newpassword: str = Field(min_length=6, max_length=128)
+
+
 class RefreshRequest(BaseModel):
     refresh_token: str = Field(min_length=1)
 
@@ -53,13 +57,16 @@ def _token_response(user: User) -> dict:
 @router.post("/register")
 def register(credentials: AuthCredentials, db: Session = Depends(get_db)):
     if os.environ.get('REGISTER_DISABLED'):
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="register disabled")
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST,
+                            detail="register disabled")
     username = credentials.username.strip()
     existing_user = db.scalar(select(User).where(User.username == username))
     if existing_user is not None:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Username already exists")
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST,
+                            detail="Username already exists")
 
-    user = User(username=username, password_hash=hash_password(credentials.password))
+    user = User(username=username,
+                password_hash=hash_password(credentials.password))
     db.add(user)
     db.commit()
     db.refresh(user)
@@ -70,8 +77,25 @@ def register(credentials: AuthCredentials, db: Session = Depends(get_db)):
 def login(credentials: AuthCredentials, db: Session = Depends(get_db)):
     username = credentials.username.strip()
     user = db.scalar(select(User).where(User.username == username))
-    if user is None or not verify_password(credentials.password, user.password_hash):
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid username or password")
+    if user is None or not verify_password(credentials.password,
+                                           user.password_hash):
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED,
+                            detail="Invalid username or password")
+    return _token_response(user)
+
+
+@router.post("/change-password")
+def change_password(credentials: AuthChangePasswordCredentials,
+                    db: Session = Depends(get_db)):
+    username = credentials.username.strip()
+    user = db.scalar(select(User).where(User.username == username))
+    if user is None or not verify_password(credentials.password,
+                                           user.password_hash):
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED,
+                            detail="Invalid username or password")
+    user.password_hash = hash_password(credentials.newpassword)
+    db.commit()
+    db.refresh(user)
     return _token_response(user)
 
 
@@ -79,12 +103,17 @@ def login(credentials: AuthCredentials, db: Session = Depends(get_db)):
 def refresh_token(payload: RefreshRequest, db: Session = Depends(get_db)):
     decoded = decode_token(payload.refresh_token)
     if decoded.get("token_type") != "refresh":
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid refresh token")
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED,
+                            detail="Invalid refresh token")
 
     user = db.get(User, decoded["user_id"])
     if user is None:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="User not found")
-    return {"access_token": create_access_token(user.id), "token_type": "bearer"}
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED,
+                            detail="User not found")
+    return {
+        "access_token": create_access_token(user.id),
+        "token_type": "bearer"
+    }
 
 
 @router.post("/logout")

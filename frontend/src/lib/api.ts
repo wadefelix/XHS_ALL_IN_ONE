@@ -89,6 +89,9 @@ export type AuthCredentials = {
   username: string;
   password: string;
 };
+export type AuthChangePasswordCredentials = AuthCredentials & {
+  newpassword: string;
+};
 
 export function getAccessToken(): string | null {
   return accessToken;
@@ -159,6 +162,11 @@ export async function login(credentials: AuthCredentials): Promise<AuthPayload> 
 
 export async function register(credentials: AuthCredentials): Promise<AuthPayload> {
   const response = await http.post<AuthPayload>("/auth/register", credentials);
+  return persistAuthPayload(response.data);
+}
+
+export async function changePassword(credentials: AuthChangePasswordCredentials): Promise<AuthPayload> {
+  const response = await http.post<AuthPayload>("/auth/change-password", credentials);
   return persistAuthPayload(response.data);
 }
 
